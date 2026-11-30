@@ -71,7 +71,7 @@ controls:
         factor: 0.9
 
 model: 
-  discount: 0.95
+  discount: 0.99
   initial_foothold:
     - host: ws1
       weight: 0.7
