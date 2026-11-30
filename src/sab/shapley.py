@@ -28,28 +28,25 @@ def auxiliary_game(
 
 def compute_matrix_game_value(
     payoff_matrix: np.ndarray,
-) -> tuple[float, np.ndarray]:
+) -> tuple[float, np.ndarray, np.ndarray]:
+
     num_defender_actions, num_attacker_strategies = payoff_matrix.shape
 
     # Variables: defender probabilities followed by game value.
-    # x = [sigma_1(0), ..., sigma_1(D-1), v]
-
     objective = np.zeros(num_defender_actions + 1)
-    objective[-1] = -1.0  # Maximize v by minimizing -v.
+    objective[-1] = -1.0
 
     # Each attacker strategy must yield at least v.
-    # -Q.T @ sigma_1 + v <= 0
     inequality_matrix = np.column_stack(
         (-payoff_matrix.T, np.ones(num_attacker_strategies))
     )
     inequality_bounds = np.zeros(num_attacker_strategies)
 
-    # Defender probabilities must sum to 1.
+    # Defender probabilities sum to 1.
     equality_matrix = np.zeros((1, num_defender_actions + 1))
     equality_matrix[0, :num_defender_actions] = 1.0
     equality_bounds = np.array([1.0])
 
-    # Probabilities are nonnegative; value is unrestricted.
     variable_bounds = [(0.0, None)] * num_defender_actions + [(None, None)]
 
     result = linprog(
@@ -65,10 +62,23 @@ def compute_matrix_game_value(
     if not result.success:
         raise RuntimeError(f"Matrix game optimization failed: {result.message}")
 
+    # Defender's optimal mixed strategy.
     defender_strategy = result.x[:num_defender_actions]
+
+    # Attacker's optimal mixed strategy from the dual variables.
+    attacker_strategy = -result.ineqlin.marginals
+
+    # Remove insignificant numerical errors.
+    attacker_strategy = np.maximum(attacker_strategy, 0.0)
+    attacker_strategy /= attacker_strategy.sum()
+
     game_value = result.x[-1]
 
-    return float(game_value), defender_strategy
+    return (
+        float(game_value),
+        defender_strategy,
+        attacker_strategy,
+    )
 
 
 def shapley_iteration2(
@@ -105,10 +115,18 @@ def shapley_iteration2(
         dtype=float,
     )
 
+    attacker_mixtures = [
+        np.zeros(len(strategies), dtype=float)
+        for strategies in attacker_strategies_per_belief
+    ]
+
     for iteration in range(max_iterations):
 
         new_value_function = np.zeros_like(value_function)
         new_defender_strategies = np.zeros_like(defender_strategies)
+        new_attacker_mixtures = [
+            np.zeros_like(mixture) for mixture in attacker_mixtures
+        ]
 
         # Calculate expected future rewards for every row.
         flat_future_rewards = transition_operator @ value_function
@@ -133,15 +151,19 @@ def shapley_iteration2(
             )
 
             # Solve the matrix game.
-            value, defender_strategy = compute_matrix_game_value(payoff_matrix)
+            value, defender_strategy, attacker_strategy = compute_matrix_game_value(
+                payoff_matrix
+            )
 
             new_value_function[belief_index] = value
             new_defender_strategies[belief_index] = defender_strategy
+            new_attacker_mixtures[belief_index] = attacker_strategy
 
         difference = np.max(np.abs(new_value_function - value_function))
 
         value_function = new_value_function
         defender_strategies = new_defender_strategies
+        attacker_mixtures = new_attacker_mixtures
 
         if (iteration + 1) % 10 == 0:
             print(
@@ -157,7 +179,7 @@ def shapley_iteration2(
                 f"(delta={difference:.8f})"
             )
 
-            return value_function, defender_strategies, iteration + 1
+            return value_function, defender_strategies, attacker_mixtures, iteration + 1
 
     raise RuntimeError(
         f"Shapley iteration did not converge after {max_iterations} iterations."

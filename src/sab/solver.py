@@ -1,5 +1,6 @@
 # Adapted from https://github.com/Kim-Hammar/SAB.jl
 
+import numpy as np
 from .utils import (
     find_nearest_neighbor_index,
     generate_aggregate_belief_space,
@@ -73,16 +74,27 @@ def solve(
     initial_belief_index = find_nearest_neighbor_index(
         belief_space, game.initial_belief
     )
-    value_function, defender_strategies, iterations = shapley_iteration2(
-        game,
-        belief_space,
-        aggregate_rewards,
-        transition_operator,
-        attacker_strategies_per_belief,
-        tolerance,
-        max_iterations,
-        initial_belief_index,
+    value_function, defender_strategies, attacker_mixtures, iterations = (
+        shapley_iteration2(
+            game,
+            belief_space,
+            aggregate_rewards,
+            transition_operator,
+            attacker_strategies_per_belief,
+            tolerance,
+            max_iterations,
+            initial_belief_index,
+        )
     )
+
+    attacker_strategies = [
+        np.einsum(
+            "p,psa->sa",
+            attacker_mixtures[b],
+            attacker_strategies_per_belief[b],
+        )
+        for b in range(len(belief_space))
+    ]
 
     return {
         "belief_space": belief_space,
