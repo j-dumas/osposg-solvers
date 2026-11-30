@@ -3,13 +3,12 @@
 from .utils import (
     find_nearest_neighbor_index,
     generate_aggregate_belief_space,
-    generate_attacker_strategies,
-    generate_aggregate_belief_reward_tensor,
-    generate_aggregate_belief_transition_operator,
+    generate_attacker_strategies_for_belief,
+    generate_aggregate_belief_reward_tensor2,
+    generate_aggregate_belief_transition_operator2,
 )
-from .shapley import shapley_iteration, compute_matrix_game_value
+from .shapley import shapley_iteration2
 from game.game import Game
-import numpy as np
 
 
 def solve(
@@ -29,41 +28,57 @@ def solve(
 
     # 2. Generate candidate attacker strategies.
     print("- Computing Attacker's Strategies")
-    attacker_strategies = generate_attacker_strategies(
-        game,
-        attacker_resolution,
+
+    attacker_strategies_per_belief = [
+        generate_attacker_strategies_for_belief(game, belief, belief_resolution)
+        for belief in belief_space
+    ]
+    num_strategies = sum(
+        len(strategies) for strategies in attacker_strategies_per_belief
     )
-    print(
-        f"  - Number of attacker's strategies: {attacker_strategies.shape[0]} representative strategies"
-    )
+    print(f"  - Number of attacker strategies supported: {num_strategies}")
+
+    # attacker_strategies = generate_attacker_strategies(
+    #     game,
+    #     attacker_resolution,
+    # )
+    # print(
+    #     f"  - Number of attacker's strategies: {attacker_strategies.shape[0]} representative strategies"
+    # )
 
     # 3. Precompute aggregate rewards.
     print("- Computing Aggregate Rewards")
-    aggregate_rewards = generate_aggregate_belief_reward_tensor(
+    aggregate_rewards = generate_aggregate_belief_reward_tensor2(
         game,
         belief_space,
-        attacker_strategies,
+        attacker_strategies_per_belief,
     )
+
+    num_rewards = sum(
+        rewards.shape[0] * rewards.shape[1] for rewards in aggregate_rewards
+    )
+    print(f"  - Number of rewards supported: {num_rewards}")
 
     # 4. Precompute aggregate transitions.
     print("- Computing Aggregate Transitions")
-    transition_operator = generate_aggregate_belief_transition_operator(
+    transition_operator = generate_aggregate_belief_transition_operator2(
         game,
         belief_space,
-        attacker_strategies,
+        attacker_strategies_per_belief,
     )
-    print(f"  - Transitions shape: {transition_operator.shape}")
+    print(f"  - Number of non-zero transitions: {transition_operator.nnz}")
 
     # 5. Run Shapley iteration.
     print("- Running Shapley Iteration")
     initial_belief_index = find_nearest_neighbor_index(
         belief_space, game.initial_belief
     )
-    value_function, defender_strategies, iterations = shapley_iteration(
+    value_function, defender_strategies, iterations = shapley_iteration2(
         game,
         belief_space,
         aggregate_rewards,
         transition_operator,
+        attacker_strategies_per_belief,
         tolerance,
         max_iterations,
         initial_belief_index,
