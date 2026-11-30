@@ -287,6 +287,40 @@ class Game:
         if errors:
             raise ValueError("invalid game:\n  " + "\n  ".join(errors))
 
+    def bayes_filter(
+        self,
+        belief: np.ndarray,
+        defender_action: int,
+        attacker_strategy: np.ndarray,
+        observation: int,
+    ) -> tuple[np.ndarray, float]:
+        # only hsvi need the idle action for infinite horizon, everywhere else lets consider finite horizon
+        transition = self.T[:, defender_action, :, :]
+
+        # sum over s and a
+        predicted_belief = np.einsum(
+            "s,sa,sat->t",
+            belief,
+            attacker_strategy,
+            transition,
+        )
+
+        observation_likelihood = self.O[:, observation]
+
+        # Bayes rule numerator
+        unnormalized_belief = predicted_belief * observation_likelihood
+
+        observation_probability = unnormalized_belief.sum()
+
+        if observation_probability <= 0:
+            raise ValueError(
+                "The observation has zero probability under the given belief and strategies."
+            )
+
+        posterior = unnormalized_belief / observation_probability
+
+        return posterior, float(observation_probability)
+
 
 def read_game(file_path):
     input = yaml.safe_load(open(file_path))

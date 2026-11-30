@@ -1,0 +1,132 @@
+# Adapted from https://github.com/Kim-Hammar/SAB.jl
+
+import numpy as np
+from scipy.optimize import linprog
+
+
+def auxiliary_game(
+    gamma: float,
+    belief_index: int,
+    aggregate_rewards: np.ndarray,
+    expected_future_rewards: np.ndarray,
+) -> np.ndarray:
+    immediate_rewards = aggregate_rewards[:, :, belief_index]
+
+    future_rewards = expected_future_rewards[:, :, belief_index]
+
+    return immediate_rewards + gamma * future_rewards
+
+
+def compute_matrix_game_value(
+    payoff_matrix: np.ndarray,
+) -> tuple[float, np.ndarray]:
+    num_defender_actions, num_attacker_strategies = payoff_matrix.shape
+
+    # Variables: defender probabilities followed by game value.
+    # x = [sigma_1(0), ..., sigma_1(D-1), v]
+
+    objective = np.zeros(num_defender_actions + 1)
+    objective[-1] = -1.0  # Maximize v by minimizing -v.
+
+    # Each attacker strategy must yield at least v.
+    # -Q.T @ sigma_1 + v <= 0
+    inequality_matrix = np.column_stack(
+        (-payoff_matrix.T, np.ones(num_attacker_strategies))
+    )
+    inequality_bounds = np.zeros(num_attacker_strategies)
+
+    # Defender probabilities must sum to 1.
+    equality_matrix = np.zeros((1, num_defender_actions + 1))
+    equality_matrix[0, :num_defender_actions] = 1.0
+    equality_bounds = np.array([1.0])
+
+    # Probabilities are nonnegative; value is unrestricted.
+    variable_bounds = [(0.0, None)] * num_defender_actions + [(None, None)]
+
+    result = linprog(
+        objective,
+        A_ub=inequality_matrix,
+        b_ub=inequality_bounds,
+        A_eq=equality_matrix,
+        b_eq=equality_bounds,
+        bounds=variable_bounds,
+        method="highs",
+    )
+
+    if not result.success:
+        raise RuntimeError(f"Matrix game optimization failed: {result.message}")
+
+    defender_strategy = result.x[:num_defender_actions]
+    game_value = result.x[-1]
+
+    return float(game_value), defender_strategy
+
+
+def shapley_iteration(
+    game: Game,
+    belief_space: np.ndarray,
+    aggregate_rewards: np.ndarray,
+    transition_operator: np.ndarray,
+    tolerance: float,
+    max_iterations: int,
+) -> tuple[np.ndarray, np.ndarray, int]:
+    num_beliefs = len(belief_space)
+    num_defender_actions = len(game.defences)
+    num_attacker_strategies = aggregate_rewards.shape[1]
+
+    value_function = np.zeros(num_beliefs, dtype=float)
+    defender_strategies = np.zeros(
+        (num_beliefs, num_defender_actions),
+        dtype=float,
+    )
+
+    for iteration in range(max_iterations):
+        new_value_function = np.zeros_like(value_function)
+        new_defender_strategies = np.zeros_like(defender_strategies)
+
+        expected_future_rewards = (
+            (transition_operator @ value_function)
+            .reshape(
+                num_beliefs,
+                num_attacker_strategies,
+                num_defender_actions,
+            )
+            .transpose(2, 1, 0)
+        )
+
+        for belief_index in range(num_beliefs):
+            payoff_matrix = auxiliary_game(
+                game.gamma,
+                belief_index,
+                aggregate_rewards,
+                expected_future_rewards,
+            )
+
+            value, defender_strategy = compute_matrix_game_value(payoff_matrix)
+
+            new_value_function[belief_index] = value
+            new_defender_strategies[belief_index] = defender_strategy
+
+        difference = np.max(np.abs(new_value_function - value_function))
+
+        value_function = new_value_function
+        defender_strategies = new_defender_strategies
+
+        if (iteration + 1) % 50 == 0:
+            print(
+                f"  - Iteration {iteration + 1:5d} | "
+                f"Max value: {np.max(value_function):10.6f} | "
+                f"Delta: {difference:.8f}"
+            )
+
+        if difference < tolerance:
+            print(
+                f"\nConverged at iteration {iteration + 1} | "
+                f"Max value: {np.max(value_function):10.6f} | "
+                f"(delta={difference:.8f})"
+            )
+            return value_function, defender_strategies, iteration + 1
+
+    raise RuntimeError(
+        f"Shapley iteration did not converge after {max_iterations} iterations."
+    )

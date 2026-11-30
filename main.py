@@ -2,6 +2,7 @@ import os
 import argparse
 from game.game import Game, read_game
 from hsvi.generator import write_hsvi
+from sab.solver import solve
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -9,14 +10,28 @@ if __name__ == "__main__":
     # parser.add_argument("algo", help="algorithm to use", choices=["hsvi", "sab"])
 
     algo_parsers = parser.add_subparsers(
-        title="algorithms", dest="algo", description="valid algorithms", help="additional help"
+        title="algorithms",
+        dest="algo",
+        description="valid algorithms",
+        help="additional help",
     )
     parser_hsvi = algo_parsers.add_parser(
         "hsvi", help="Generate a file for the HSVI solver"
     )
 
     parser_sab = algo_parsers.add_parser("sab", help="Solve the game using SAB")
-    parser_sab.add_argument("resolution", type=int, help="discretization resolution")
+    parser_sab.add_argument(
+        "b_res",
+        metavar="belief_resolution",
+        type=int,
+        help="aggregte belief space discretization resolution",
+    )
+    parser_sab.add_argument(
+        "a_res",
+        metavar="attacker_resolution",
+        type=int,
+        help="attacker strategy discretization resolution",
+    )
 
     args = parser.parse_args()
 
@@ -29,4 +44,7 @@ if __name__ == "__main__":
         write_hsvi(filename, game)
 
     if args.algo == "sab":
-        print("Solving game from spec with SAB ...")
+        print("Solving game from spec with SAB...")
+        print(f"Belief resolution:   {args.b_res}")
+        print(f"Attacker resolution: {args.a_res}")
+        solve(game, args.b_res, args.a_res)
