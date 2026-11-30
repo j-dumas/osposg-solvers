@@ -56,6 +56,9 @@ def solve(
 
     # 5. Run Shapley iteration.
     print("- Running Shapley Iteration")
+    initial_belief_index = find_nearest_neighbor_index(
+        belief_space, game.initial_belief
+    )
     value_function, defender_strategies, iterations = shapley_iteration(
         game,
         belief_space,
@@ -63,14 +66,7 @@ def solve(
         transition_operator,
         tolerance,
         max_iterations,
-    )
-
-    # Print value at initial belief to compare
-    initial_belief_index = find_nearest_neighbor_index(
-        belief_space, game.initial_belief
-    )
-    print(
-        f"SAB value at initial belief: " f"{value_function[initial_belief_index]:.6f}"
+        initial_belief_index,
     )
 
     return {

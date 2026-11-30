@@ -69,6 +69,7 @@ def shapley_iteration(
     transition_operator: np.ndarray,
     tolerance: float,
     max_iterations: int,
+    initial_belief_index: int,
 ) -> tuple[np.ndarray, np.ndarray, int]:
     num_beliefs = len(belief_space)
     num_defender_actions = len(game.defences)
@@ -112,17 +113,17 @@ def shapley_iteration(
         value_function = new_value_function
         defender_strategies = new_defender_strategies
 
-        if (iteration + 1) % 50 == 0:
+        if (iteration + 1) % 10 == 0:
             print(
                 f"  - Iteration {iteration + 1:5d} | "
-                f"Max value: {np.max(value_function):10.6f} | "
+                f"Game value: {value_function[initial_belief_index]:10.6f} | "
                 f"Delta: {difference:.8f}"
             )
 
         if difference < tolerance:
             print(
                 f"\nConverged at iteration {iteration + 1} | "
-                f"Max value: {np.max(value_function):10.6f} | "
+                f"Game value: {value_function[initial_belief_index]:10.6f} | "
                 f"(delta={difference:.8f})"
             )
             return value_function, defender_strategies, iteration + 1
