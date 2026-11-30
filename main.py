@@ -7,7 +7,6 @@ from sab.solver import solve
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("game_cfg", help="input game configuration file, in yaml")
-    parser.add_argument("-d", "--device", help="device to use to compute transitions and rewards", choices=["auto", "gpu", "cpu"], default="auto")
 
     algo_parsers = parser.add_subparsers(
         title="algorithms",
@@ -32,6 +31,7 @@ if __name__ == "__main__":
         type=int,
         help="attacker strategy discretization resolution",
     )
+    parser_sab.add_argument("-d", "--device", help="device to use to compute transitions and rewards", choices=["auto", "gpu", "cpu"], default="auto")
 
     args = parser.parse_args()
 
