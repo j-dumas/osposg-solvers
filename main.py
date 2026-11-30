@@ -7,7 +7,7 @@ from sab.solver import solve
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("game_cfg", help="input game configuration file, in yaml")
-    # parser.add_argument("algo", help="algorithm to use", choices=["hsvi", "sab"])
+    parser.add_argument("-d", "--device", help="device to use to compute transitions and rewards", choices=["auto", "gpu", "cpu"], default="auto")
 
     algo_parsers = parser.add_subparsers(
         title="algorithms",
@@ -47,4 +47,4 @@ if __name__ == "__main__":
         print("Solving game from spec with SAB...")
         print(f"Belief resolution:   {args.b_res}")
         print(f"Attacker resolution: {args.a_res}")
-        solve(game, args.b_res, args.a_res)
+        solve(game, args.b_res, args.a_res, args.device)

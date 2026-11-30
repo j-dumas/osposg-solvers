@@ -153,6 +153,7 @@ def aggregate_belief_transition_entries(
 
 # Trying to use less memory when building, other killed by kernel
 # Uses CSR matrix for less memory (?) and only supported attacker strategies per belief
+# Uses GPU acceleration
 def generate_aggregate_belief_transition_operator2(
     game: Game,
     belief_space: np.ndarray,

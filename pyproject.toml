@@ -9,6 +9,7 @@ dependencies = [
     "pyyaml",
     "numpy",
     "scipy",
+    "torch",
 ]
 
 [tool.setuptools.packages.find]
